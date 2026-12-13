@@ -206,15 +206,15 @@
                     </div>
 
 
-                    <div class="summary-card warning-card">
+                    <div class="summary-card anomaly-card">
 
                         <div class="card-icon">
-                            🟡
+                            🟠
                         </div>
 
                         <div>
-                            <span>Warning Zones</span>
-                            <strong id="warningZones">2</strong>
+                            <span>Anomaly Zones</span>
+                            <strong id="anomalyZones">0</strong>
                         </div>
 
                     </div>
@@ -270,22 +270,28 @@
 
                 </div>
 
-                <!-- SIMULATION CONTROL (prototype) -->
-
-                <div class="simulation-panel">
-
-                    <label for="scenarioSelect">Scenario</label>
-
-                    <select id="scenarioSelect">
-                        <option value="normal">Normal</option>
-                        <option value="warning">Warning</option>
-                        <option value="critical">Critical</option>
-                    </select>
-
-                </div>
 
 
                 <div class="sensor-grid">
+
+                    <div class="sensor-card">
+
+                        <div class="sensor-header">
+                            <h3>Temp Sensor</h3>
+                        </div>
+
+                        <p>Temperature</p>
+
+                        <strong id="temperatureValue">
+                            -- °C
+                        </strong>
+
+                        <small id="temperatureStatus">
+                            —
+                        </small>
+
+                    </div>
+
 
                     <div class="sensor-card">
 
@@ -470,17 +476,26 @@
 
                         </div>
 
-                        <div class="worker-status safe">
+                        <div class="worker-status safe" id="workerStatusBox">
 
-                            <div class="worker-status-icon">
+                            <div class="worker-status-icon" id="workerStatusIcon">
                                 ✓
                             </div>
 
-                            <h2>SAFE</h2>
+                            <h2 id="workerStatusTitle">SAFE</h2>
 
-                            <p>
-                                No evacuation alert currently active.
+                            <p id="workerStatusMsg">
+                                Loading current AI status…
                             </p>
+
+                            <div id="workerBuzzerPanel" class="buzzer-panel hidden">
+                                <button id="workerStopBuzzer" class="stop-buzzer" type="button">
+                                    ⏹ Stop Buzzer
+                                </button>
+                                <span id="workerBuzzerAck" class="buzzer-ack hidden">
+                                    Buzzer acknowledged
+                                </span>
+                            </div>
 
                         </div>
 
@@ -643,13 +658,13 @@
 
     </div>
 
-    <div class="worker-large-card">
+    <div class="worker-large-card" id="workerLargeCard">
 
         <div class="worker-watch">
 
-            <div class="watch-face">
+            <div class="watch-face" id="workerWatchFace">
 
-                <span class="watch-check">
+                <span class="watch-check" id="workerWatchCheck">
                     ✓
                 </span>
 
@@ -663,31 +678,42 @@
                 CURRENT STATUS
             </span>
 
-            <h1>SAFE</h1>
+            <h1 id="workerLargeTitle">SAFE</h1>
 
-            <p>
-                No critical subsidence alert is currently active.
+            <p id="workerLargeMsg">
+                Loading current AI status…
             </p>
 
             <div class="worker-details">
 
                 <div>
-                    <span>Workers Monitored</span>
-                    <strong>24</strong>
+                    <span>Active Nodes</span>
+                    <strong id="workerNodesCount">—</strong>
                 </div>
 
                 <div>
-                    <span>Warnings</span>
-                    <strong>2</strong>
+                    <span>At Risk</span>
+                    <strong id="workerAtRiskCount">—</strong>
                 </div>
 
                 <div>
-                    <span>Emergency Alerts</span>
-                    <strong>0</strong>
+                    <span>Status Unknown</span>
+                    <strong id="workerUnknownCount">—</strong>
                 </div>
 
             </div>
 
+        </div>
+
+        <div class="worker-affected" id="workerAffected"></div>
+
+        <div class="buzzer-panel-large hidden" id="workerLargeBuzzerPanel">
+            <button id="workerLargeStopBuzzer" class="stop-buzzer" type="button">
+                ⏹ Stop Buzzer
+            </button>
+            <span id="workerLargeBuzzerAck" class="buzzer-ack hidden">
+                Buzzer acknowledged
+            </span>
         </div>
 
     </div>
@@ -705,6 +731,12 @@
 
 <!-- Leaflet.js -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- TERRAGUARD status normalizer (pure functions, no DOM) -->
+<script src="js/status.js"></script>
+
+<!-- TERRAGUARD risk buzzer (Web Audio API, episode-based) -->
+<script src="js/buzzer.js"></script>
 
 <!-- TERRAGUARD JavaScript -->
 <script src="js/app.js"></script>

@@ -1,0 +1,188 @@
+{
+  "file": "C:\\Users\\malat\\Downloads\\TerraGuard-main\\TerraGuard-main\\backend\\monitoring\\ml\\data\\raw\\2018_jcf_displacement.csv",
+  "raw_rows": 50593,
+  "raw_columns": 78,
+  "column_names": [
+    "ID",
+    "LAT",
+    "LON",
+    "HEIGHT",
+    "HEIGHT WRT DEM",
+    "SIGMA HEIGHT",
+    "VEL",
+    "SIGMA VEL",
+    "SEASONAL",
+    "CUMUL.DISP.",
+    "COHER",
+    "SVET",
+    "LVET",
+    "IN",
+    "FIN",
+    "STDEV",
+    "20180102_VV",
+    "20180114_VV",
+    "20180126_VV",
+    "20180207_VV",
+    "20180219_VV",
+    "20180303_VV",
+    "20180315_VV",
+    "20180327_VV",
+    "20180408_VV",
+    "20180420_VV",
+    "20180502_VV",
+    "20180514_VV",
+    "20180526_VV",
+    "20180607_VV",
+    "20180619_VV",
+    "20180701_VV",
+    "20180713_VV",
+    "20180725_VV",
+    "20180806_VV",
+    "20180818_VV",
+    "20180830_VV",
+    "20180911_VV",
+    "20180923_VV",
+    "20181005_VV",
+    "20181017_VV",
+    "20181029_VV",
+    "20181110_VV",
+    "20181122_VV",
+    "20181204_VV",
+    "20181216_VV",
+    "20181228_VV",
+    "20180102_VV.1",
+    "20180114_VV.1",
+    "20180126_VV.1",
+    "20180207_VV.1",
+    "20180219_VV.1",
+    "20180303_VV.1",
+    "20180315_VV.1",
+    "20180327_VV.1",
+    "20180408_VV.1",
+    "20180420_VV.1",
+    "20180502_VV.1",
+    "20180514_VV.1",
+    "20180526_VV.1",
+    "20180607_VV.1",
+    "20180619_VV.1",
+    "20180701_VV.1",
+    "20180713_VV.1",
+    "20180725_VV.1",
+    "20180806_VV.1",
+    "20180818_VV.1",
+    "20180830_VV.1",
+    "20180911_VV.1",
+    "20180923_VV.1",
+    "20181005_VV.1",
+    "20181017_VV.1",
+    "20181029_VV.1",
+    "20181110_VV.1",
+    "20181122_VV.1",
+    "20181204_VV.1",
+    "20181216_VV.1",
+    "20181228_VV.1"
+  ],
+  "duplicate_rows": 0,
+  "candidate_features": {
+    "CUMUL.DISP.": {
+      "non_null": 50593,
+      "missing": 0,
+      "infinite": 0,
+      "min": -147.84,
+      "max": 147.84,
+      "mean": -10.272487102958907,
+      "std": 34.31465005417087
+    },
+    "VEL": {
+      "non_null": 50593,
+      "missing": 0,
+      "infinite": 0,
+      "min": -150.02,
+      "max": 149.98,
+      "mean": -10.437807799497955,
+      "std": 34.81519779891497
+    },
+    "SIGMA VEL": {
+      "non_null": 50593,
+      "missing": 0,
+      "infinite": 0,
+      "min": 2.13,
+      "max": 15.47,
+      "mean": 2.4340636056371436,
+      "std": 0.4142399922455844
+    },
+    "STDEV": {
+      "non_null": 50593,
+      "missing": 0,
+      "infinite": 0,
+      "min": 0.43,
+      "max": 6.79,
+      "mean": 2.8112414760935303,
+      "std": 1.5827279144151953
+    }
+  },
+  "series_columns": {
+    "count": 31,
+    "first": "20180102_VV",
+    "last": "20181228_VV"
+  },
+  "excluded_columns": {
+    "SEASONAL": {
+      "reason": "constant",
+      "nunique": 1
+    },
+    "IN": {
+      "reason": "constant",
+      "nunique": 1
+    },
+    "FIN": {
+      "reason": "constant",
+      "nunique": 1
+    },
+    "20180102_VV.1": {
+      "reason": "constant",
+      "nunique": 1
+    }
+  },
+  "note_excluded": "ID/LAT/LON are spatial identifiers, not deformation features; SEASONAL/IN/FIN are constant; HEIGHT equals HEIGHT WRT DEM; SVET/LVET are acquisition geometry with no live-sensor analogue; the 62 *_VV columns are the raw displacement time series already summarised by the selected features.",
+  "usable_samples": 50593,
+  "rows_dropped_unclean": 0,
+  "model_features": [
+    "displacement_level",
+    "displacement_trend",
+    "series_volatility"
+  ],
+  "evaluation": [
+    {
+      "model": "IsolationForest",
+      "flag_rate_heldout": 0.0186,
+      "injected_recall": 1.0,
+      "borderline_recall": 0.8895,
+      "score_separation": 0.1716,
+      "score_mean_real": 0.4997,
+      "score_std_real": 0.0354,
+      "fit_seconds": 0.91
+    },
+    {
+      "model": "KNNDistance(k=5)",
+      "flag_rate_heldout": 0.0219,
+      "injected_recall": 1.0,
+      "borderline_recall": 0.9665,
+      "score_separation": 8.8959,
+      "score_mean_real": 0.0242,
+      "score_std_real": 0.0176,
+      "fit_seconds": 8.37
+    },
+    {
+      "model": "RobustMahalanobis",
+      "flag_rate_heldout": 0.0212,
+      "injected_recall": 1.0,
+      "borderline_recall": 0.8535,
+      "score_separation": 68.1707,
+      "score_mean_real": 1.5834,
+      "score_std_real": 0.7191,
+      "fit_seconds": 0.01
+    }
+  ],
+  "selected_model": "KNNDistance(k=5)"
+}

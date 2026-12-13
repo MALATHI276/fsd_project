@@ -397,6 +397,66 @@ body {
     background: #22c55e;
 }
 
+/* Risk buzzer controls (Worker Safety panels) */
+.buzzer-panel {
+    margin-top: 14px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 10px;
+}
+
+.buzzer-panel-large {
+    margin-top: 25px;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+}
+
+.stop-buzzer {
+    padding: 10px 18px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background: #dc2626;
+
+    color: white;
+
+    font-size: 14px;
+
+    font-weight: 700;
+
+    cursor: pointer;
+
+    animation: buzzer-pulse 1s ease-in-out infinite;
+}
+
+.stop-buzzer:hover {
+    background: #b91c1c;
+}
+
+@keyframes buzzer-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+    50%      { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+}
+
+.buzzer-ack {
+    font-size: 12px;
+
+    font-weight: 600;
+
+    color: #64748b;
+}
+
 
 /* =========================================================
    PAGE SECTIONS
@@ -452,8 +512,12 @@ body {
     border-color: #eab308;
 }
 
-.critical-card {
+.anomaly-card {
     border-color: #ef4444;
+}
+
+.critical-card {
+    border-color: #dc2626;
 }
 
 .sensor-card {
@@ -518,35 +582,6 @@ body {
 
     border-radius: 7px;
 
-    background: white;
-}
-
-
-/* =========================================================
-   SIMULATION CONTROL (prototype)
-========================================================= */
-
-.simulation-panel {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    margin-bottom: 15px;
-    padding: 12px 18px;
-    background: #eef6f8;
-    border: 1px solid #cfe4ea;
-    border-radius: 10px;
-}
-
-.simulation-panel label {
-    font-size: 12px;
-    font-weight: bold;
-    color: #475569;
-}
-
-.simulation-panel select {
-    padding: 8px 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 7px;
     background: white;
 }
 
@@ -628,8 +663,16 @@ body {
     color: #b91c1c;
 }
 
+.sensor-card small.status-anomaly {
+    color: #dc2626;
+}
+
 .sensor-card small.status-normal {
     color: #16a34a;
+}
+
+.sensor-card small.status-unknown {
+    color: #6b7280;
 }
 
 
@@ -778,7 +821,7 @@ body {
 }
 
 .alert-item.critical {
-    border-color: #ef4444;
+    border-color: #dc2626;
 
     background: #fff5f5;
 }
@@ -793,6 +836,18 @@ body {
     border-color: #22c55e;
 
     background: #f1fff5;
+}
+
+.alert-item.anomaly {
+    border-color: #ef4444;
+
+    background: #fef2f2;
+}
+
+.alert-item.unknown {
+    border-color: #9ca3af;
+
+    background: #f9fafb;
 }
 
 .alert-symbol {
@@ -819,7 +874,15 @@ body {
 }
 
 .alert-badge.critical {
+    background: #dc2626;
+}
+
+.alert-badge.anomaly {
     background: #ef4444;
+}
+
+.alert-badge.unknown {
+    background: #9ca3af;
 }
 
 .alert-body {
@@ -859,8 +922,17 @@ body {
     border-radius: 10px;
 }
 
-.worker-status.safe {
+.worker-status.safe,
+.worker-status.normal {
     background: #f0fdf4;
+}
+
+.worker-status.anomaly {
+    background: #fef2f2;
+}
+
+.worker-status.unknown {
+    background: #f8fafc;
 }
 
 .worker-status-icon {
@@ -964,6 +1036,18 @@ th {
     color: #b91c1c;
 }
 
+.badge.unknown {
+    background: #f3f4f6;
+
+    color: #6b7280;
+}
+
+.badge.anomaly {
+    background: #fee2e2;
+
+    color: #b91c1c;
+}
+
 
 /* =========================================================
    MAP
@@ -1011,7 +1095,7 @@ th {
 }
 
 .big-alert.critical {
-    border-color: #ef4444;
+    border-color: #dc2626;
 }
 
 .big-alert.warning {
@@ -1020,6 +1104,14 @@ th {
 
 .big-alert.normal {
     border-color: #22c55e;
+}
+
+.big-alert.anomaly {
+    border-color: #ef4444;
+}
+
+.big-alert.unknown {
+    border-color: #9ca3af;
 }
 
 .big-alert .alert-badge {
@@ -1145,6 +1237,28 @@ th {
     margin-top: 5px;
 
     font-size: 20px;
+}
+
+.worker-affected {
+    margin-top: 25px;
+
+    max-width: 420px;
+}
+
+.worker-affected-list {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 8px;
+}
+
+.worker-affected-list .badge {
+    font-size: 12px;
+
+    padding: 5px 10px;
+
+    border-radius: 999px;
 }
 
 

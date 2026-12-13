@@ -8,8 +8,6 @@ urlpatterns = [
     path("history/", views.history, name="history"),
     path("nodes/", views.nodes, name="nodes"),
     path("summary/", views.summary, name="summary"),
+    path("worker-safety/", views.worker_safety, name="worker_safety"),
     path("alerts/", views.alerts, name="alerts"),
-    path("thresholds/", views.thresholds, name="thresholds"),
-    path("simulator/state/", views.simulator_state, name="simulator_state"),
-    path("simulator/scenario/", views.set_scenario, name="set_scenario"),
 ]

@@ -1,25 +1,38 @@
 """
 Sensor ingestion pipeline — the SINGLE entry point for readings.
 
-Both the backend simulator (prototype) and future ESP32 hardware
-go through ``ingest_reading()`` so the whole pipeline is identical:
+Both the backend simulator (prototype) and future data sources
+(website-stage feed, then ESP32 hardware) go through
+``ingest_reading()`` so the whole pipeline is identical:
 
-    reading -> save to SQLite -> risk.predict() -> save Prediction
-             -> maybe create Alert -> return result
+    reading -> save to SQLite -> AI anomaly analysis
+        -> Prediction (+ Alert on anomaly onset)
+
+AI analysis is best-effort: if the model is unavailable or
+inference fails, the reading is still stored and no Prediction
+is created — ingestion never breaks because of the AI.
 """
+
+import logging
 
 from django.db import transaction
 
-from . import risk
-from .models import Alert, Prediction, SensorNode, SensorReading
+from .models import SensorNode, SensorReading
+
+logger = logging.getLogger(__name__)
 
 
-def ingest_reading(node, tilt, vibration, displacement, crack_width,
+def ingest_reading(node, temperature, tilt, vibration, displacement,
+                   crack_width,
                    source=SensorReading.SOURCE_SIMULATOR):
-    """Store a reading, classify it, persist the prediction and
-    create an Alert on risk escalation. Returns (reading, prediction).
+    """Store one sensor reading, then run AI analysis on it.
+
+    Returns the SensorReading. A Prediction row is created by the
+    analyser when the model is available (``reading.prediction``
+    may be absent otherwise).
     """
     reading_values = {
+        "temperature": float(temperature),
         "tilt": float(tilt),
         "vibration": float(vibration),
         "displacement": float(displacement),
@@ -33,52 +46,15 @@ def ingest_reading(node, tilt, vibration, displacement, crack_width,
             **reading_values,
         )
 
-        result = risk.default_predictor.predict(reading_values)
-
-        prediction = Prediction.objects.create(
-            reading=reading,
-            risk_level=result["risk_level"],
-            factors=result,
-            model_version=result["model_version"],
+    # AI analysis happens AFTER the reading is safely stored.
+    # Imported lazily to keep this module import-light and to
+    # isolate any model-loading problems from ingestion.
+    try:
+        from .analyzer import analyze_reading
+        analyze_reading(reading)
+    except Exception:
+        logger.exception(
+            "AI analysis step failed for reading %s", reading.id
         )
 
-        _maybe_create_alert(node, reading, prediction)
-
-    return reading, prediction
-
-
-def _maybe_create_alert(node, reading, prediction):
-    """Create an Alert when a node's risk level escalates to
-    WARNING or CRITICAL compared with its previous prediction.
-    """
-    if prediction.risk_level == "NORMAL":
-        return
-
-    previous = (
-        Prediction.objects.filter(reading__node=node)
-        .exclude(reading=reading)
-        .order_by("-created_at")
-        .first()
-    )
-    previous_level = previous.risk_level if previous else "NORMAL"
-
-    if risk.LEVEL_RANK[prediction.risk_level] <= risk.LEVEL_RANK[previous_level]:
-        return
-
-    exceeded = [
-        f"{name}={metric['value']}{metric['unit']}"
-        for name, metric in prediction.factors["metrics"].items()
-        if metric["level"] == prediction.risk_level
-        or risk.LEVEL_RANK[metric["level"]]
-        >= risk.LEVEL_RANK[prediction.risk_level]
-    ]
-
-    Alert.objects.create(
-        node=node,
-        reading=reading,
-        level=prediction.risk_level,
-        message=(
-            f"{node.node_id} ({node.zone}) escalated to "
-            f"{prediction.risk_level}: " + ", ".join(exceeded)
-        ),
-    )
+    return reading

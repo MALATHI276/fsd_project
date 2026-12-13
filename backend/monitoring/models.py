@@ -35,6 +35,7 @@ class SensorReading(models.Model):
     node = models.ForeignKey(
         SensorNode, on_delete=models.CASCADE, related_name="readings"
     )
+    temperature = models.FloatField(null=True, blank=True)  # °C
     tilt = models.FloatField()          # degrees
     vibration = models.FloatField()     # g
     displacement = models.FloatField()  # mm
@@ -50,6 +51,7 @@ class SensorReading(models.Model):
 
     def metric_values(self):
         return {
+            "temperature": self.temperature,
             "tilt": self.tilt,
             "vibration": self.vibration,
             "displacement": self.displacement,
@@ -58,19 +60,31 @@ class SensorReading(models.Model):
 
 
 class Prediction(models.Model):
-    """Risk classification produced for a SensorReading.
+    """AI analysis result produced for a SensorReading.
 
-    ``factors`` stores the per-metric breakdown returned by the
-    predictor so the result is fully explainable.
+    The dedicated anomaly-detection model (``monitoring.analyzer``,
+    trained offline on the Jharia Coalfield displacement dataset)
+    writes one Prediction per reading. ``risk_level`` holds the
+    neutral labels ``NORMAL`` / ``ANOMALY`` for new predictions;
+    legacy ``WARNING`` / ``CRITICAL`` values remain on historical
+    rows. ``confidence`` stores the model's anomaly rarity score.
+    ``factors`` keeps the feature values and score metadata so
+    results stay explainable.
     """
 
-    LEVELS = [("NORMAL", "Normal"), ("WARNING", "Warning"),
-              ("CRITICAL", "Critical")]
+    LEVELS = [
+        ("NORMAL", "Normal"),
+        ("ANOMALY", "Anomaly"),
+        # legacy labels kept so historical rows stay valid
+        ("WARNING", "Warning"),
+        ("CRITICAL", "Critical"),
+    ]
 
     reading = models.OneToOneField(
         SensorReading, on_delete=models.CASCADE, related_name="prediction"
     )
     risk_level = models.CharField(max_length=10, choices=LEVELS)
+    confidence = models.FloatField(null=True, blank=True)
     factors = models.JSONField(default=dict)
     model_version = models.CharField(max_length=128)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -80,7 +94,12 @@ class Prediction(models.Model):
 
 
 class Alert(models.Model):
-    """A notification generated when a node's risk escalates."""
+    """A notification generated from an AI-detected anomaly.
+
+    Created when a node's prediction transitions INTO ``ANOMALY``
+    (onset only, so the feed is not spammed every tick). Historical
+    threshold-era alerts are preserved.
+    """
 
     LEVELS = Prediction.LEVELS
 
@@ -98,36 +117,3 @@ class Alert(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-
-
-class SimulationState(models.Model):
-    """Singleton holding the active simulator scenario.
-
-    Persisted in SQLite so the chosen scenario survives a server
-    restart (restart-persistence requirement).
-    """
-
-    scenario = models.CharField(max_length=16)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    def __str__(self):
-        return f"SimulationState({self.scenario})"
-
-    @classmethod
-    def get_scenario(cls):
-        from .prototype_thresholds import DEFAULT_SCENARIO
-
-        state = cls.objects.first()
-        if state is None:
-            state = cls.objects.create(scenario=DEFAULT_SCENARIO)
-        return state.scenario
-
-    @classmethod
-    def set_scenario(cls, scenario):
-        state = cls.objects.first()
-        if state is None:
-            state = cls(scenario=scenario)
-        else:
-            state.scenario = scenario
-        state.save()
-        return state.scenario

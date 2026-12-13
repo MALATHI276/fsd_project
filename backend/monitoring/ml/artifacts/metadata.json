@@ -1,0 +1,56 @@
+{
+ "model_version": "jcf-knn-v2",
+ "algorithm": "KNNDistance(k=5)",
+ "predict_kind": "score_threshold",
+ "feature_order": [
+  "displacement_level",
+  "displacement_trend",
+  "series_volatility"
+ ],
+ "feature_derivation": "All 4 features are statistics of each point's 31-point observed displacement series (the *_VV columns without .1 suffix), computed with the same recipe the live analyzer applies to sensor windows: level = CUMUL.DISP., trend = mean successive increment, velocity_volatility = std of increments, series_volatility = std of series.",
+ "contamination": 0.02,
+ "n_estimators": 100,
+ "max_samples": 256,
+ "random_state": 42,
+ "usable_samples": 50593,
+ "rows_dropped_unclean": 0,
+ "evaluation": [
+  {
+   "model": "IsolationForest",
+   "flag_rate_heldout": 0.0186,
+   "injected_recall": 1.0,
+   "borderline_recall": 0.8895,
+   "score_separation": 0.1716,
+   "score_mean_real": 0.4997,
+   "score_std_real": 0.0354,
+   "fit_seconds": 0.91
+  },
+  {
+   "model": "KNNDistance(k=5)",
+   "flag_rate_heldout": 0.0219,
+   "injected_recall": 1.0,
+   "borderline_recall": 0.9665,
+   "score_separation": 8.8959,
+   "score_mean_real": 0.0242,
+   "score_std_real": 0.0176,
+   "fit_seconds": 8.37
+  },
+  {
+   "model": "RobustMahalanobis",
+   "flag_rate_heldout": 0.0212,
+   "injected_recall": 1.0,
+   "borderline_recall": 0.8535,
+   "score_separation": 68.1707,
+   "score_mean_real": 1.5834,
+   "score_std_real": 0.7191,
+   "fit_seconds": 0.01
+  }
+ ],
+ "selected_reason": "Highest borderline-anomaly recall (0.9665) at a sane held-out flag rate (~contamination); KNN distance separates real JCF deformation behaviour from injected perturbations more reliably than the tree/ellipsoid baselines on this dataset.",
+ "output_labels": [
+  "NORMAL",
+  "ANOMALY"
+ ],
+ "label_note": "Unsupervised detector \u2014 no semantic meaning is assigned to anomalies; labels are neutral.",
+ "training_seconds": 22.0
+}

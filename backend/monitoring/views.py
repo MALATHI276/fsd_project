@@ -11,20 +11,17 @@ from django.http import (
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from . import risk
 from .models import (
-    Alert, Prediction, SensorNode, SensorReading, SimulationState,
+    Alert, SensorNode, SensorReading,
 )
-from .prototype_thresholds import (
-    METRIC_FIELDS, SCENARIOS, THRESHOLDS, VALID_SCENARIOS,
-)
+from .stream_config import METRIC_FIELDS
 from .services import ingest_reading
 
 
 # ------------------------------------------------------------------
 # Ingestion — the endpoint real ESP32 hardware will POST to later.
-# Body: {"node_id": "N01", "tilt": .., "vibration": ..,
-#        "displacement": .., "crack_width": ..}
+# Body: {"node_id": "N01", "temperature": .., "tilt": ..,
+#        "vibration": .., "displacement": .., "crack_width": ..}
 # ------------------------------------------------------------------
 
 @csrf_exempt
@@ -54,22 +51,26 @@ def ingest(request):
         if values[field] < 0:
             return HttpResponseBadRequest(f"'{field}' must be >= 0")
 
-    reading, prediction = ingest_reading(
+    reading = ingest_reading(
         node=node,
         source=data.get("source", SensorReading.SOURCE_ESP32),
         **values,
     )
 
+    pred = getattr(reading, "prediction", None)
     return JsonResponse({
         "node_id": node.node_id,
         "reading_id": reading.id,
         "timestamp": reading.timestamp.isoformat(),
         "values": reading.metric_values(),
-        "prediction": {
-            "risk_level": prediction.risk_level,
-            "model_version": prediction.model_version,
-            "metrics": prediction.factors["metrics"],
-        },
+        "prediction": (
+            {
+                "risk_level": pred.risk_level,
+                "confidence": pred.confidence,
+                "model_version": pred.model_version,
+            }
+            if pred else None
+        ),
     })
 
 
@@ -103,9 +104,7 @@ def history(request):
     except ValueError:
         limit = 30
 
-    qs = SensorReading.objects.filter(
-        prediction__isnull=False
-    ).select_related("prediction")
+    qs = SensorReading.objects.select_related("prediction")
     if node_id:
         qs = qs.filter(node__node_id=node_id)
     readings = list(qs[:limit])
@@ -146,25 +145,101 @@ def nodes(request):
 
 @require_GET
 def summary(request):
-    counts = {"NORMAL": 0, "WARNING": 0, "CRITICAL": 0}
-    total = 0
+    """Counts of the latest AI prediction per node.
+    active_sensors counts nodes that have produced readings."""
+    counts = {"NORMAL": 0, "ANOMALY": 0,
+              "WARNING": 0, "CRITICAL": 0}
+    active = 0
     for node in SensorNode.objects.all():
         reading = (
             SensorReading.objects.filter(node=node)
             .select_related("prediction")
             .first()
         )
-        if reading is None or not hasattr(reading, "prediction"):
+        if reading is None:
             continue
-        total += 1
-        level = reading.prediction.risk_level
-        if level in counts:
-            counts[level] += 1
+        active += 1
+        pred = getattr(reading, "prediction", None)
+        if pred is not None and pred.risk_level in counts:
+            counts[pred.risk_level] += 1
     return JsonResponse({
         "normal": counts["NORMAL"],
+        "anomaly": counts["ANOMALY"],
         "warning": counts["WARNING"],
         "critical": counts["CRITICAL"],
-        "active_sensors": total,
+        "active_sensors": active,
+    })
+
+
+# Levels that mean "current AI state is not normal" for worker
+# safety. WARNING/CRITICAL only occur on legacy predictions; they
+# are still treated as not-safe (conservative) if they somehow end
+# up as a node's latest prediction.
+_RISK_LEVELS = {"ANOMALY", "WARNING", "CRITICAL"}
+
+
+@require_GET
+def worker_safety(request):
+    """Current workforce-safety state derived ONLY from each active
+    node's LATEST SensorReading -> Prediction.
+
+    The Alerts table is deliberately NOT consulted: historical
+    anomaly alerts must not keep the status red after recovery.
+
+    Confirmed-risk rule:
+      - 0 or 1 anomalous node  -> SAFE
+      - 2 or more anomalous nodes simultaneously -> RISK DETECTED
+      - any active node lacks a current prediction (and fewer than
+        2 are at risk) -> STATUS UNKNOWN (missing analysis is never
+        silently treated as SAFE)
+
+    ``anomaly_count`` / ``node_count`` let the UI render
+    "X of Y nodes currently showing ANOMALY".
+    """
+    nodes_out = []
+    at_risk = []
+    unknown = []
+
+    for node in SensorNode.objects.all():
+        reading = (
+            SensorReading.objects.filter(node=node)
+            .select_related("prediction")
+            .first()
+        )
+        if reading is None:
+            continue  # node has never reported -> not active
+
+        pred = getattr(reading, "prediction", None)
+        level = pred.risk_level if pred is not None else None
+
+        entry = {
+            "node_id": node.node_id,
+            "zone": node.zone,
+            "risk_level": level or "UNKNOWN",
+            "reading_timestamp": reading.timestamp.isoformat(),
+        }
+        nodes_out.append(entry)
+
+        if level in _RISK_LEVELS:
+            at_risk.append(entry)
+        elif level != "NORMAL":
+            unknown.append(entry)
+
+    # Confirmed risk requires >= 2 simultaneously anomalous nodes.
+    if len(at_risk) >= 2:
+        status = "RISK DETECTED"
+    elif unknown or not nodes_out:
+        status = "STATUS UNKNOWN"
+    else:
+        status = "SAFE"
+
+    return JsonResponse({
+        "status": status,
+        "anomaly_count": len(at_risk),
+        "node_count": len(nodes_out),
+        "at_risk": at_risk,
+        "unknown": unknown,
+        "nodes": nodes_out,
     })
 
 
@@ -186,63 +261,15 @@ def alerts(request):
                 "acknowledged": a.acknowledged,
                 "created_at": a.created_at.isoformat(),
                 "values": (
-                    {k: round(v, 2) for k, v in a.reading.metric_values().items()}
+                    {k: round(v, 2) for k, v in
+                     a.reading.metric_values().items()
+                     if v is not None}
                     if a.reading else None
                 ),
             }
             for a in items
         ]
     })
-
-
-@require_GET
-def thresholds(request):
-    """Expose the configured DEMO thresholds so the frontend can
-    display them (and so it is obvious they come from the backend,
-    not hardcoded JS)."""
-    return JsonResponse({
-        "note": "PROTOTYPE demo thresholds — not calibrated for real mines.",
-        "thresholds": THRESHOLDS,
-        "scenarios": {
-            name: {"description": cfg["description"]}
-            for name, cfg in SCENARIOS.items()
-        },
-        "model_version": risk.BASELINE_MODEL_VERSION,
-    })
-
-
-# ------------------------------------------------------------------
-# Simulator control.
-# ------------------------------------------------------------------
-
-@require_GET
-def simulator_state(request):
-    scenario = SimulationState.get_scenario()
-    return JsonResponse({
-        "enabled": settings.SIMULATOR_ENABLED,
-        "scenario": scenario,
-        "interval_seconds": settings.SIMULATOR_INTERVAL_SECONDS,
-        "valid_scenarios": VALID_SCENARIOS,
-    })
-
-
-@csrf_exempt
-@require_POST
-def set_scenario(request):
-    try:
-        data = json.loads(request.body or b"{}")
-    except json.JSONDecodeError:
-        return HttpResponseBadRequest("Invalid JSON")
-
-    scenario = str(data.get("scenario", "")).lower()
-    if scenario not in VALID_SCENARIOS:
-        return HttpResponseBadRequest(
-            f"Invalid scenario '{scenario}'. "
-            f"Valid: {', '.join(VALID_SCENARIOS)}"
-        )
-
-    SimulationState.set_scenario(scenario)
-    return JsonResponse({"scenario": scenario})
 
 
 # ------------------------------------------------------------------
@@ -257,6 +284,7 @@ def _serialize_reading(reading):
         "zone": reading.node.zone,
         "lat": reading.node.lat,
         "lng": reading.node.lng,
+        "temperature": reading.temperature,
         "tilt": reading.tilt,
         "vibration": reading.vibration,
         "displacement": reading.displacement,
@@ -266,8 +294,9 @@ def _serialize_reading(reading):
         "prediction": (
             {
                 "risk_level": pred.risk_level,
+                "confidence": pred.confidence,
                 "model_version": pred.model_version,
-                "metrics": pred.factors.get("metrics", {}),
+                "metrics": pred.factors or {},
             }
             if pred else None
         ),

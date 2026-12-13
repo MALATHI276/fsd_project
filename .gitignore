@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 backend/db.sqlite3
+.simulator.lock
+# Raw JCF dataset is an external figshare supplement (22 MB);
+# re-download rather than committing. Processed data + artifacts stay tracked.
+backend/monitoring/ml/data/raw/
