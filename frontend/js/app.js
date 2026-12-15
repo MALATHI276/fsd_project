@@ -631,9 +631,11 @@ function updateWorkerSafety(data) {
         title.style.color = color;
         document.getElementById("workerLargeMsg").textContent = msg;
         document.getElementById("workerNodesCount").textContent =
-            (data.nodes || []).length;
+            data.node_count !== undefined
+                ? data.node_count : (data.nodes || []).length;
         document.getElementById("workerAtRiskCount").textContent =
-            (data.at_risk || []).length;
+            data.anomaly_count !== undefined
+                ? data.anomaly_count : (data.at_risk || []).length;
         document.getElementById("workerUnknownCount").textContent =
             (data.unknown || []).length;
 
@@ -666,7 +668,10 @@ function updateWorkerSafety(data) {
         if (!panel) return;
         panel.classList.toggle("hidden", !risk);
         if (btn) btn.classList.toggle("hidden", !risk || acked);
-        if (ack) ack.classList.toggle("hidden", !risk || !acked);
+        if (ack) {
+            ack.textContent = "Buzzer acknowledged";
+            ack.classList.toggle("hidden", !risk || !acked);
+        }
     });
 }
 

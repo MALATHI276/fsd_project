@@ -109,6 +109,12 @@ function makeEl(id) {
             add: (c) => classes.add(c),
             remove: (c) => classes.delete(c),
             contains: (c) => classes.has(c),
+            toggle: (c, force) => {
+                const want = force === undefined
+                    ? !classes.has(c) : !!force;
+                if (want) classes.add(c); else classes.delete(c);
+                return want;
+            },
         },
         _classes: classes,
         listeners: {},
